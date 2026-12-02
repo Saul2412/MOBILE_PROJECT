@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useRef, useState } from "react";
 import {
   View,
   Text,
@@ -9,22 +9,25 @@ import {
   Platform,
   SafeAreaView,
   ScrollView,
+  ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useNavigation } from "@react-navigation/native";
+import { AuthService } from "../services";
 import styles from "../css/loginStyles";
-
-const CARRERA = "Ingeniería en Desarrollo y Gestión de Software";
 
 function Register() {
   const navigation = useNavigation();
   const [formData, setFormData] = useState({
     nombre: "",
+    matricula: "",
     correo: "",
     password: "",
+    confirmPassword: "",
   });
   const [mostrarPassword, setMostrarPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const enviandoRef = useRef(false);
 
   const handleChange = (name, value) => {
     setFormData((prev) => ({
@@ -36,12 +39,14 @@ function Register() {
   const handleSubmit = async () => {
     if (
       !formData.nombre.trim() ||
+      !formData.matricula.trim() ||
       !formData.correo.trim() ||
-      !formData.password
+      !formData.password ||
+      !formData.confirmPassword
     ) {
       Alert.alert(
         "Campos obligatorios",
-        "Por favor complete los campos obligatorios",
+        "Por favor complete todos los campos",
       );
       return;
     }
@@ -59,22 +64,55 @@ function Register() {
       return;
     }
 
-    // La contraseña no se guarda: no hay servidor que la valide
+    if (formData.password !== formData.confirmPassword) {
+      Alert.alert(
+        "Contraseñas no coinciden",
+        "La contraseña y su confirmación deben ser iguales",
+      );
+      return;
+    }
+
     const payload = {
       nombre: formData.nombre.trim(),
-      correo: formData.correo.trim(),
-      matricula: "",
-      carrera: CARRERA,
-      proyecto: "",
-      empresa: "",
-      fechaIngreso: new Date().toLocaleTimeString(),
+      matricula: formData.matricula.trim(),
+      email: formData.correo.trim(),
+      password: formData.password,
     };
 
+    // Evita registrar la cuenta dos veces por doble toque
+    if (enviandoRef.current) return;
+    enviandoRef.current = true;
+
+    setLoading(true);
+
     try {
-      await AsyncStorage.setItem("sesion_estadia", JSON.stringify(payload));
-      navigation.replace("Catalog");
-    } catch (_error) {
-      Alert.alert("Error", "No se pudo guardar la sesión");
+      await AuthService.register(payload);
+
+      Alert.alert(
+        "Cuenta creada",
+        "Tu cuenta ha sido registrada. Inicia sesión para continuar.",
+        [{ text: "Aceptar", onPress: () => navigation.navigate("Login") }]
+      );
+    } catch (error) {
+      const esDuplicado =
+        error?.status === 409 || error?.code === "DUPLICATE";
+
+      if (esDuplicado) {
+        const campo =
+          error?.campo === "matricula" ? "matrícula" : "correo";
+        Alert.alert(
+          "Dato ya registrado",
+          `Ya existe una cuenta con ese ${campo}.`,
+        );
+      } else {
+        Alert.alert(
+          "Error al registrar",
+          error.message || "No se pudo crear la cuenta",
+        );
+      }
+    } finally {
+      enviandoRef.current = false;
+      setLoading(false);
     }
   };
 
@@ -124,6 +162,27 @@ function Register() {
                   placeholder="Tu nombre y apellidos"
                   placeholderTextColor="#94a3b8"
                   autoCapitalize="words"
+                />
+              </View>
+            </View>
+
+            {/* Matrícula */}
+            <View style={styles.group}>
+              <Text style={styles.label}>Matrícula</Text>
+              <View style={styles.inputWrapper}>
+                <Ionicons
+                  name="card-outline"
+                  size={20}
+                  color="#94a3b8"
+                  style={styles.icon}
+                />
+                <TextInput
+                  style={styles.input}
+                  value={formData.matricula}
+                  onChangeText={(text) => handleChange("matricula", text)}
+                  placeholder="Ej. 21000123"
+                  placeholderTextColor="#94a3b8"
+                  keyboardType="numeric"
                 />
               </View>
             </View>
@@ -188,14 +247,44 @@ function Register() {
               </View>
             </View>
 
+            {/* Confirmar contraseña */}
+            <View style={styles.group}>
+              <Text style={styles.label}>Confirmar contraseña</Text>
+              <View style={styles.inputWrapper}>
+                <Ionicons
+                  name="lock-closed-outline"
+                  size={20}
+                  color="#94a3b8"
+                  style={styles.icon}
+                />
+                <TextInput
+                  style={styles.input}
+                  value={formData.confirmPassword}
+                  onChangeText={(text) => handleChange("confirmPassword", text)}
+                  placeholder="Repite tu contraseña"
+                  placeholderTextColor="#94a3b8"
+                  secureTextEntry={!mostrarPassword}
+                  autoCapitalize="none"
+                  autoCorrect={false}
+                />
+              </View>
+            </View>
+
             {/* Botón */}
             <TouchableOpacity
-              style={styles.button}
+              style={[styles.button, loading && { opacity: 0.6 }]}
               onPress={handleSubmit}
               activeOpacity={0.8}
+              disabled={loading}
             >
-              <Text style={styles.buttonText}>Crear cuenta</Text>
-              <Ionicons name="chevron-forward" size={18} color="#ffffff" />
+              {loading ? (
+                <ActivityIndicator color="#ffffff" />
+              ) : (
+                <>
+                  <Text style={styles.buttonText}>Crear cuenta</Text>
+                  <Ionicons name="chevron-forward" size={18} color="#ffffff" />
+                </>
+              )}
             </TouchableOpacity>
 
             {/* Volver al login */}

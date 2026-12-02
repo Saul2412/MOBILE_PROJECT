@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useRef, useState } from "react";
 import {
   View,
   Text,
@@ -9,33 +9,25 @@ import {
   Platform,
   SafeAreaView,
   ScrollView,
+  ActivityIndicator,
 } from "react-native";
 import { Ionicons } from "@expo/vector-icons";
-import AsyncStorage from "@react-native-async-storage/async-storage";
 import { useNavigation } from "@react-navigation/native";
+import { useAuth } from "../context/AuthContext";
+import { AuthService } from "../services";
 import styles from "../css/loginStyles";
 
 function Login() {
   const navigation = useNavigation();
+  const { login } = useAuth();
   const [formData, setFormData] = useState({
-    nombre: "",
-    matricula: "",
+    email: "",
+    password: "",
     carrera: "Ingeniería en Desarrollo y Gestión de Software",
   });
-
-  useEffect(() => {
-    const verificarSesion = async () => {
-      try {
-        const sesionExistente = await AsyncStorage.getItem("sesion_estadia");
-        if (sesionExistente) {
-          navigation.replace("Catalog");
-        }
-      } catch (error) {
-        console.error("Error al leer la sesión:", error);
-      }
-    };
-    verificarSesion();
-  }, [navigation]);
+  const [mostrarPassword, setMostrarPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const enviandoRef = useRef(false);
 
   const handleChange = (name, value) => {
     setFormData((prev) => ({
@@ -45,7 +37,7 @@ function Login() {
   };
 
   const handleSubmit = async () => {
-    if (!formData.nombre.trim() || !formData.matricula.trim()) {
+    if (!formData.email.trim() || !formData.password) {
       Alert.alert(
         "Campos obligatorios",
         "Por favor complete los campos obligatorios",
@@ -53,18 +45,36 @@ function Login() {
       return;
     }
 
-    const payload = {
-      ...formData,
-      proyecto: "",
-      empresa: "",
-      fechaIngreso: new Date().toLocaleTimeString(),
-    };
+    // Evita iniciar sesión dos veces por doble toque
+    if (enviandoRef.current) return;
+    enviandoRef.current = true;
+
+    setLoading(true);
 
     try {
-      await AsyncStorage.setItem("sesion_estadia", JSON.stringify(payload));
-      navigation.replace("Catalog");
-    } catch (_error) {
-      Alert.alert("Error", "No se pudo guardar la sesión");
+      const data = await AuthService.login({
+        email: formData.email.trim(),
+        password: formData.password,
+      });
+
+      if (!data?.token || !data?.user) {
+        Alert.alert(
+          "Error al acceder",
+          data?.message || "No se pudo iniciar sesión",
+        );
+        return;
+      }
+
+      // AppNavigation redirige a Catalog cuando cambia el usuario
+      await login(data.user, data.token);
+    } catch (error) {
+      Alert.alert(
+        "Error al acceder",
+        error.message || "Credenciales inválidas o error de conexión",
+      );
+    } finally {
+      enviandoRef.current = false;
+      setLoading(false);
     }
   };
 
@@ -97,45 +107,63 @@ function Login() {
               Accede al material deportivo de tu universidad en segundos.
             </Text>
 
-            {/* Nombre */}
+            {/* Correo */}
             <View style={styles.group}>
-              <Text style={styles.label}>Nombre Completo</Text>
+              <Text style={styles.label}>Correo institucional</Text>
               <View style={styles.inputWrapper}>
                 <Ionicons
-                  name="person-outline"
+                  name="mail-outline"
                   size={20}
                   color="#94a3b8"
                   style={styles.icon}
                 />
                 <TextInput
                   style={styles.input}
-                  value={formData.nombre}
-                  onChangeText={(text) => handleChange("nombre", text)}
-                  placeholder="Ej. Juan Pérez"
+                  value={formData.email}
+                  onChangeText={(text) => handleChange("email", text)}
+                  placeholder="nombre@universidad.edu"
                   placeholderTextColor="#94a3b8"
-                  autoCapitalize="words"
+                  keyboardType="email-address"
+                  autoCapitalize="none"
+                  autoCorrect={false}
                 />
               </View>
             </View>
 
-            {/* Matrícula */}
+            {/* Contraseña */}
             <View style={styles.group}>
-              <Text style={styles.label}>Matrícula</Text>
+              <Text style={styles.label}>Contraseña</Text>
               <View style={styles.inputWrapper}>
                 <Ionicons
-                  name="card-outline"
+                  name="lock-closed-outline"
                   size={20}
                   color="#94a3b8"
                   style={styles.icon}
                 />
                 <TextInput
                   style={styles.input}
-                  value={formData.matricula}
-                  onChangeText={(text) => handleChange("matricula", text)}
-                  placeholder="Ej. 21000123"
+                  value={formData.password}
+                  onChangeText={(text) => handleChange("password", text)}
+                  placeholder="Mínimo 8 caracteres"
                   placeholderTextColor="#94a3b8"
-                  keyboardType="numeric"
+                  secureTextEntry={!mostrarPassword}
+                  autoCapitalize="none"
+                  autoCorrect={false}
                 />
+                <TouchableOpacity
+                  onPress={() => setMostrarPassword((prev) => !prev)}
+                  accessibilityLabel={
+                    mostrarPassword
+                      ? "Ocultar contraseña"
+                      : "Mostrar contraseña"
+                  }
+                >
+                  <Ionicons
+                    name={mostrarPassword ? "eye-off-outline" : "eye-outline"}
+                    size={20}
+                    color="#94a3b8"
+                  />
+                </TouchableOpacity>
               </View>
             </View>
 
@@ -160,12 +188,19 @@ function Login() {
 
             {/* Botón */}
             <TouchableOpacity
-              style={styles.button}
+              style={[styles.button, loading && { opacity: 0.6 }]}
               onPress={handleSubmit}
               activeOpacity={0.8}
+              disabled={loading}
             >
-              <Text style={styles.buttonText}>Acceder</Text>
-              <Ionicons name="chevron-forward" size={18} color="#ffffff" />
+              {loading ? (
+                <ActivityIndicator color="#ffffff" />
+              ) : (
+                <>
+                  <Text style={styles.buttonText}>Acceder</Text>
+                  <Ionicons name="chevron-forward" size={18} color="#ffffff" />
+                </>
+              )}
             </TouchableOpacity>
 
             {/* Ir a registro */}

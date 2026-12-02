@@ -40,3 +40,9 @@ yarn-error.*
 # generated native folders
 /ios
 /android
+
+# builds y logs locales
+build-arm64.log
+*.log
+.expo-export-test/
+
