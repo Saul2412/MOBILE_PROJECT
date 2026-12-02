@@ -5,16 +5,13 @@ import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 
 import Catalog from "../Screens/Catalog";
 import Loans from "../Screens/Loans";
-import Admin from "../Screens/Admin";
-import Profile from "../Screens/Profile";
 import styles from "../css/tabsStyles";
 
 const Tab = createBottomTabNavigator();
 
-const TabIcon = ({ name, nameActive, focused, color, badge }) => (
+const TabIcon = ({ name, nameActive, focused, color }) => (
   <View style={[styles.iconWrap, focused && styles.iconWrapActive]}>
     <Ionicons name={focused ? nameActive : name} size={22} color={color} />
-    {badge && <View style={styles.badge} />}
   </View>
 );
 
@@ -65,38 +62,6 @@ export default function MainTabs() {
             <TabIcon
               name="bag-outline"
               nameActive="bag"
-              focused={focused}
-              color={color}
-            />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="Admin"
-        component={Admin}
-        options={{
-          title: "Panel admin",
-          tabBarLabel: "Panel admin",
-          tabBarIcon: ({ focused, color }) => (
-            <TabIcon
-              name="shield-checkmark-outline"
-              nameActive="shield-checkmark"
-              focused={focused}
-              color={color}
-            />
-          ),
-        }}
-      />
-      <Tab.Screen
-        name="Profile"
-        component={Profile}
-        options={{
-          title: "Mi Perfil",
-          tabBarLabel: "Perfil",
-          tabBarIcon: ({ focused, color }) => (
-            <TabIcon
-              name="person-outline"
-              nameActive="person"
               focused={focused}
               color={color}
             />

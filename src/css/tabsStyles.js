@@ -11,15 +11,6 @@ const styles = StyleSheet.create({
   iconWrapActive: {
     backgroundColor: "#e0f2fe",
   },
-  badge: {
-    position: "absolute",
-    top: 3,
-    right: 10,
-    width: 8,
-    height: 8,
-    borderRadius: 4,
-    backgroundColor: "#f97316",
-  },
 });
 
 export default styles;
