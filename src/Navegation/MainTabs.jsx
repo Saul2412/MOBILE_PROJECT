@@ -5,6 +5,7 @@ import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 
 import Catalog from "../Screens/Catalog";
 import Loans from "../Screens/Loans";
+import Profile from "../Screens/Profile";
 import styles from "../css/tabsStyles";
 
 const Tab = createBottomTabNavigator();
@@ -62,6 +63,22 @@ export default function MainTabs() {
             <TabIcon
               name="bag-outline"
               nameActive="bag"
+              focused={focused}
+              color={color}
+            />
+          ),
+        }}
+      />
+      <Tab.Screen
+        name="Profile"
+        component={Profile}
+        options={{
+          title: "Mi Perfil",
+          tabBarLabel: "Perfil",
+          tabBarIcon: ({ focused, color }) => (
+            <TabIcon
+              name="person-outline"
+              nameActive="person"
               focused={focused}
               color={color}
             />
